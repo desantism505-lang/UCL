@@ -1680,11 +1680,17 @@ function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
         // sfruttabile): quando dice "meno" (la difesa è forte) non c'è nulla da sfruttare,
         // quindi niente incrocio (richiesta Marco 26/10).
         const favorTxt = (top && oppTeamId && oppVenue) ? roleFavorabilityTxt(oppTeamId, oppVenue, role, label) : '';
+        // Clic-per-filtrare (richiesta Marco, 09/12/2026): solo sui fatti "più"
+        // (il lato sfruttabile, stesso in cui compare favorTxt) e solo qui in
+        // scanner.html — _jump dice alla tabella quale squadra/ruolo/metrica
+        // isolare, esattamente come il vecchio scnJumpToStat.
+        const jump = (top && oppTeamId && oppVenue) ? { label, ruolo: role, teamId: oppTeamId, venueSide: oppVenue } : null;
         facts.push({
           tag: 'Matchup ruolo',
           icon: metricIcon(label),
           text: `${factsRoleTextV2(teamName, label, top, role, venueLabel, rank, eligible)} — ${rank}° su ${eligible} squadre idonee${latoTxt}${favorTxt}`,
           rank, eligible,
+          _jump: jump,
         });
       }
     }
@@ -1757,11 +1763,16 @@ function computePlayerVsOpponentFacts(teamId, venue, oppTeamId, oppVenue, venueL
         const latoTxt = latoBreakdownTxt(oppTeamId, oppVenue, role, col, label);
         // Stesso criterio: solo sui fatti "più" (richiesta Marco 26/10).
         const favorTxt = top ? roleFavorabilityTxt(teamId, venue, role, label) : '';
+        // Clic-per-filtrare: qui il lato che sfrutta il dato è teamId (i SUOI
+        // giocatori di questo ruolo), nel suo venue reale — vedi nota gemella
+        // in computeTeamFacts.
+        const jump = top ? { label, ruolo: role, teamId: teamId, venueSide: venue } : null;
         facts.push({
           tag: 'Matchup ruolo',
           icon: metricIcon(label),
           text: `${factsRoleTextV2(oppName, label, top, role, oppVenueWord, rank, eligible)} — ${rank}° su ${eligible} squadre idonee${latoTxt}${favorTxt}`,
           rank, eligible,
+          _jump: jump,
         });
       }
     }
@@ -2066,7 +2077,13 @@ function renderNotableFactsPanel(match){
         ? `<span style="display:inline-flex;align-items:center;gap:5px;min-width:50px;">${goalLineDirectionBadge(f.lineDirection)}<span style="display:inline-flex;color:var(--text-2);">${f.icon || ''}</span></span>`
         : factBadge(f.rank, f.eligible, f.icon || '');
       const tip = isNonRank ? '' : ` title="Posizione ${f.rank}° su ${f.eligible}"`;
-      return `<li style="margin-bottom:5px;"><span${tip}>${badge}</span> <span class="tag-inline">[${f.tag}]</span> ${f.text}</li>`;
+      // Clic-per-filtrare (richiesta Marco, 09/12/2026): solo i fatti
+      // "Matchup ruolo" con _jump valorizzato (il lato sfruttabile) diventano
+      // un link che isola quella giocata nella tabella dello Scanner.
+      const testo = f._jump
+        ? `<a href="javascript:void(0)" onclick="scnJumpToFact('${f._jump.label}','${f._jump.venueSide}','${f._jump.ruolo}')" style="color:inherit;text-decoration:none;cursor:pointer;" title="Clic per filtrare la tabella su questa squadra, questo ruolo e questa statistica">${f.text} <span style="color:var(--accent);">▸ filtra tabella</span></a>`
+        : f.text;
+      return `<li style="margin-bottom:5px;"><span${tip}>${badge}</span> <span class="tag-inline">[${f.tag}]</span> ${testo}</li>`;
     }).join('')}</ul>`;
   }
 
@@ -2129,6 +2146,34 @@ function exportFactsXlsx(){
   const day = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
   const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   XLSX.writeFile(wb, `fatti_salienti_${slug(match.Home)}-${slug(match.Away)}_${day}.xlsx`);
+}
+
+// Clic su un fatto "Matchup ruolo" nel pannello Fatti salienti dello Scanner
+// (richiesta Marco, 09/12/2026): isola quel mercato nei checkbox, filtra sul
+// venue della squadra che sfrutta il dato, imposta il ruolo e rilancia la
+// scansione — stessa identica azione del vecchio scnJumpToStat, qui
+// riattaccata ai fatti generati dalla replica di renderNotableFactsPanel.
+const FACT_LABEL_TO_MERCATO = {
+  'tiri': 'TIRI', 'tiri in porta': 'TIRI_IN_PORTA', 'falli': 'FALLI_COMMESSI',
+  'falli subiti': 'FALLI_SUBITI', 'cartellini': 'CARTELLINO',
+};
+function scnJumpToFact(label, venueSide, ruolo){
+  const mercato = FACT_LABEL_TO_MERCATO[label];
+  if (!mercato) return;
+  document.querySelectorAll('.scnMercatoChk').forEach(chk => { chk.checked = (chk.value === mercato); });
+  document.querySelector(`.scnFVenueRad[value="${venueSide}"]`).checked = true;
+  updateScnVenueLabel();
+  document.getElementById('scnFText').value = '';
+  // Criterio "Media venue > Linea" (non Hit rate) e campione minimo 2, lo
+  // stesso minSample con cui il fatto cliccato è stato calcolato (venue
+  // HOME/AWAY, mai TOTALE, nella generazione dei Fatti salienti).
+  const crit = document.getElementById('scnCriterio');
+  crit.value = 'MEDIA';
+  crit.dispatchEvent(new Event('change'));
+  document.getElementById('scnMinN').value = '2';
+  setScnJumpRole(ruolo);
+  runScanGiornata();
+  document.getElementById('scnTable').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderScnRolesPanel(){
