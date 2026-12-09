@@ -1592,6 +1592,22 @@ const SQUADRA_LABEL_TO_MERCATO = {
   'falli commessi': 'FALLI', 'falli subiti': 'FALLI',
   'cartellini': 'CARTELLINO',
 };
+// Un fatto "concessi"/"subiti" descrive quanto SUBISCE questa squadra — non
+// esiste un mercato Scanner per "quanto concede", solo per "quanto produce":
+// la giocata davvero sfruttabile è la produzione dell'AVVERSARIO reale di
+// questa partita, nel suo venue. Prima il jump puntava sempre alla squadra
+// del fatto stesso, quindi un fatto "concede molti tiri in porta" isolava
+// erroneamente i tiri in porta FATTI da quella squadra, non dall'avversario
+// che li produce — bug segnalato da Marco con un esempio reale (Fenerbahçe),
+// 09/12/2026.
+function squadraJumpTarget(label, teamId, venue, oppTeamId, oppVenue){
+  const concessione = /concessi|subiti/.test(label);
+  if (concessione) {
+    if (!oppTeamId || !oppVenue) return null;
+    return { venueSide: oppVenue, teamName: teamNameOf(oppTeamId) };
+  }
+  return { venueSide: venue, teamName: teamNameOf(teamId) };
+}
 function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
   const teamsAll = [...new Set(DB.rosters.map(r => r.Team_ID_Rif))];
   const minSample = venue === 'TOTALE' ? 3 : 2;
@@ -1621,7 +1637,12 @@ function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
         icon: metricIcon(label),
         text: `${factsTeamMetricTextV2(label, top, venueLabel, rank, eligible)} — ${rank}° su ${eligible} squadre idonee`,
         rank, eligible,
-        _jump: SQUADRA_LABEL_TO_MERCATO[label] ? { tipo: 'SQUADRA', mercato: SQUADRA_LABEL_TO_MERCATO[label], venueSide: venue } : null,
+        _jump: (() => {
+          const mercato = SQUADRA_LABEL_TO_MERCATO[label];
+          if (!mercato) return null;
+          const t = squadraJumpTarget(label, teamId, venue, oppTeamId, oppVenue);
+          return t ? { tipo: 'SQUADRA', mercato, venueSide: t.venueSide, teamName: t.teamName } : null;
+        })(),
       });
     }
   }
@@ -1642,7 +1663,10 @@ function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
         icon: metricIcon(label),
         text: `${factsTeamMetricTextV2(label, top, venueLabel, rank, eligible)} — ${rank}° su ${eligible} squadre idonee`,
         rank, eligible,
-        _jump: { tipo: 'SQUADRA', mercato: 'CORNER', venueSide: venue },
+        _jump: (() => {
+          const t = squadraJumpTarget(label, teamId, venue, oppTeamId, oppVenue);
+          return t ? { tipo: 'SQUADRA', mercato: 'CORNER', venueSide: t.venueSide, teamName: t.teamName } : null;
+        })(),
       });
     }
   }
@@ -1926,7 +1950,7 @@ function computeDuelFacts(teamId, venue, venueLabel){
       icon: metricIcon(label),
       text: `${top ? 'Vince quasi sempre' : 'Perde quasi sempre'} il confronto diretto sui ${label.toLowerCase()} con l'avversario di turno, ${venueLabel} — successo nel ${Math.round(me.value*100)}% delle partite, ${rank}° su ${eligible.length} squadre idonee`,
       rank, eligible: eligible.length,
-      _jump: TEAM_KEY_TO_MERCATO[key] ? { tipo: 'SQUADRA', mercato: TEAM_KEY_TO_MERCATO[key], venueSide: venue } : null,
+      _jump: TEAM_KEY_TO_MERCATO[key] ? { tipo: 'SQUADRA', mercato: TEAM_KEY_TO_MERCATO[key], venueSide: venue, teamName: teamNameOf(teamId) } : null,
     });
   }
   return facts;
@@ -2268,7 +2292,12 @@ function scnJumpSquadra(j){
   document.querySelectorAll('.scnMercatoSquadraChk').forEach(chk => { chk.checked = (chk.value === j.mercato); });
   document.querySelector(`.scnFVenueRad[value="${j.venueSide}"]`).checked = true;
   updateScnVenueLabel();
-  document.getElementById('scnFText').value = '';
+  // Nome della squadra giusta (richiesta Marco, 09/12/2026): per i fatti
+  // "concessi"/"subiti" è l'AVVERSARIO reale (quello che produce il dato
+  // sfruttabile), già risolto a monte in squadraJumpTarget — qui serve solo
+  // a isolare la riga esatta nella tabella, invece di mostrare tutte le
+  // squadre con quel mercato/venue.
+  document.getElementById('scnFText').value = j.teamName || '';
   document.querySelectorAll('.scnFRuoloChk').forEach(chk => { chk.checked = false; });
   setScnJumpRole(null);
   scnSetCriterioMediaMinN2();
