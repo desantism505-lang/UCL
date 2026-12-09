@@ -193,15 +193,12 @@
      barra dello Scanner sopra e la tabella delle quote sotto, senza dover
      scorrere tutto il pannello Fatti salienti — solo la lista dei fatti
      scrolla internamente, il resto (intestazione, legenda) resta come prima. */
-  #scnRolesPanel .panel h2{padding:10px 16px;font-size:13px;}
-  #scnRolesPanel .panel .body{padding:14px 18px;}
-  /* Niente scroll interno (richiesta Marco, 09/12/2026: "non mi piace la
-     barra di scorrimento") — il pannello può essere più alto, l'importante
-     è che resti leggibile: carattere quasi normale, non ridotto al minimo. */
-  #scnRolesPanel .facts-list{font-size:12.5px;line-height:1.45;}
-  #scnRolesPanel .facts-list li{margin-bottom:6px !important;}
-  #scnRolesPanel .panel .body:first-of-type[style*="grid"]{gap:24px !important;}
-  #scnRolesPanel .tag-inline{font-size:11px;}
+  /* Richiesta Marco, 09/12/2026: niente carattere/interlinea/spaziature
+     "su misura" per lo Scanner — il pannello usa lo stesso, identico
+     .facts-list del Match-up Engine (font-size:12px, line-height:1.9,
+     definito più sotto, invariato), per restare visivamente coerente con
+     "il database dei fatti salienti" ovunque appaia. Qui non si tocca
+     nient'altro che la legenda finale. */
   /* Richiesta Marco, 09/12/2026: nasconde la legenda (Rank provvisori/
      Rank:/Metriche:) solo qui nello Scanner, per occupare meno spazio —
      resta invariata in index.html (Matchup Engine). Essendo l'ultimo .body
