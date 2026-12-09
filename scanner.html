@@ -189,6 +189,19 @@
      salienti": azzera il suo margin-top per non avere un doppio bordo/doppio
      spazio (richiesta Marco, 09/12/2026 — prima era "squadrato"). */
   #scnRolesPanel .panel{margin-top:0;}
+  /* Più compatto (richiesta Marco, 09/12/2026): si vuole vedere insieme la
+     barra dello Scanner sopra e la tabella delle quote sotto, senza dover
+     scorrere tutto il pannello Fatti salienti — solo la lista dei fatti
+     scrolla internamente, il resto (intestazione, legenda) resta come prima. */
+  #scnRolesPanel .panel h2{padding:10px 14px;}
+  #scnRolesPanel .panel .body{padding:12px 16px;}
+  #scnRolesPanel .panel .body:first-of-type{
+    max-height:280px;overflow-y:auto;scrollbar-width:thin;
+    border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:12px;
+  }
+  #scnRolesPanel .panel .body:first-of-type::-webkit-scrollbar{width:8px;}
+  #scnRolesPanel .panel .body:first-of-type::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+  #scnRolesPanel .facts-list li{margin-bottom:4px !important;}
   #screenerSection .fav-min{
     background:var(--panel);color:var(--text);border:1px solid var(--line);
     width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:16px;line-height:1;padding:0;flex:none;margin-left:12px;
