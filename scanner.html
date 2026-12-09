@@ -1560,6 +1560,14 @@ function factsRoleTextV2(teamName, label, top, role, venueLabel, rank, eligible)
 // perché sono loro (i giocatori dell'avversario) a generare quel fatto in
 // campo. Senza oppTeamId (retrocompatibilità) il filtro è disattivato.
 
+// Clic sui fatti "Squadra"/"Confronto diretto" (richiesta Marco, 09/12/2026):
+// mappa l'etichetta del fatto al mercato dei checkbox .scnMercatoSquadraChk.
+const SQUADRA_LABEL_TO_MERCATO = {
+  'tiri fatti': 'TIRI', 'tiri concessi': 'TIRI',
+  'tiri in porta fatti': 'TIRI_IN_PORTA', 'tiri in porta concessi': 'TIRI_IN_PORTA',
+  'falli commessi': 'FALLI', 'falli subiti': 'FALLI',
+  'cartellini': 'CARTELLINO',
+};
 function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
   const teamsAll = [...new Set(DB.rosters.map(r => r.Team_ID_Rif))];
   const minSample = venue === 'TOTALE' ? 3 : 2;
@@ -1589,6 +1597,7 @@ function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
         icon: metricIcon(label),
         text: `${factsTeamMetricTextV2(label, top, venueLabel, rank, eligible)} — ${rank}° su ${eligible} squadre idonee`,
         rank, eligible,
+        _jump: SQUADRA_LABEL_TO_MERCATO[label] ? { tipo: 'SQUADRA', mercato: SQUADRA_LABEL_TO_MERCATO[label], venueSide: venue } : null,
       });
     }
   }
@@ -1609,6 +1618,7 @@ function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
         icon: metricIcon(label),
         text: `${factsTeamMetricTextV2(label, top, venueLabel, rank, eligible)} — ${rank}° su ${eligible} squadre idonee`,
         rank, eligible,
+        _jump: { tipo: 'SQUADRA', mercato: 'CORNER', venueSide: venue },
       });
     }
   }
@@ -1825,6 +1835,7 @@ function computePlayerAbsoluteFacts(teamId, venue, venueLabel){
         icon: metricIcon(label),
         text: `${player.Nome_completo} (${player.Posizione_Analitica}), ${venueLabel}, è tra i primi 3 di tutta la lega per ${label}, senza distinzione di ruolo — ${rank}° su ${eligible} giocatori idonei`,
         rank, eligible,
+        _jump: FACT_LABEL_TO_MERCATO[label] ? { tipo: 'GIOCATORE', mercato: FACT_LABEL_TO_MERCATO[label], ruolo: player.Posizione_Analitica, nome: player.Nome_completo, venueSide: venue } : null,
       });
     }
   }
@@ -1852,6 +1863,7 @@ function computePlayerStandoutFacts(teamId, venue, venueLabel){
         icon: metricIcon(label),
         text: `${player.Nome_completo} (${player.Posizione_Analitica}), ${venueLabel}, è tra i più prolifici della lega per ${label}, nel confronto con gli altri giocatori dello stesso ruolo — ${res.rank}° su ${res.eligible} ${player.Posizione_Analitica.toLowerCase()} idonei`,
         rank: res.rank, eligible: res.eligible,
+        _jump: FACT_LABEL_TO_MERCATO[label] ? { tipo: 'GIOCATORE', mercato: FACT_LABEL_TO_MERCATO[label], ruolo: player.Posizione_Analitica, nome: player.Nome_completo, venueSide: venue } : null,
       });
     }
   }
@@ -1863,6 +1875,10 @@ function computePlayerStandoutFacts(teamId, venue, venueLabel){
 // anti-pareggio delle altre categorie di fatto.
 
 const TEAM_METRIC_LABELS = [['Tiri', 'Tiri Totali'], ['SOT', 'Tiri in porta'], ['Falli', 'Falli'], ['Cart', 'Cartellini'], ['Corner', 'Corner']];
+// Clic sui fatti "Confronto diretto" (richiesta Marco, 09/12/2026): stessa
+// mappa concettuale di SQUADRA_LABEL_TO_MERCATO, ma qui la chiave è il `key`
+// di TEAM_METRIC_LABELS (Tiri/SOT/Falli/Cart/Corner), non l'etichetta testuale.
+const TEAM_KEY_TO_MERCATO = { Tiri: 'TIRI', SOT: 'TIRI_IN_PORTA', Falli: 'FALLI', Cart: 'CARTELLINO', Corner: 'CORNER' };
 
 function computeDuelFacts(teamId, venue, venueLabel){
   const teamsAll = [...new Set(DB.rosters.map(r => r.Team_ID_Rif))];
@@ -1886,6 +1902,7 @@ function computeDuelFacts(teamId, venue, venueLabel){
       icon: metricIcon(label),
       text: `${top ? 'Vince quasi sempre' : 'Perde quasi sempre'} il confronto diretto sui ${label.toLowerCase()} con l'avversario di turno, ${venueLabel} — successo nel ${Math.round(me.value*100)}% delle partite, ${rank}° su ${eligible.length} squadre idonee`,
       rank, eligible: eligible.length,
+      _jump: TEAM_KEY_TO_MERCATO[key] ? { tipo: 'SQUADRA', mercato: TEAM_KEY_TO_MERCATO[key], venueSide: venue } : null,
     });
   }
   return facts;
@@ -2030,8 +2047,15 @@ function goalLineFactsForSide(teamId, venue, venueLabel){
 // già calcolati da renderNotableFactsPanel per la partita in vista.
 
 let factsXlsCache = null;
+// Registro dei _jump di questo render, indicizzato: l'onclick nel markup
+// porta solo un indice (niente apici/virgolette da scappare dentro HTML
+// generato da template string), scnJumpToFact lo risolve e dispatcha in
+// base a f._jump.tipo — richiesta Marco, 09/12/2026 (estensione click-to-filter
+// a Squadra/Confronto diretto e Giocatore, oltre a Matchup ruolo già fatto).
+let _scnFactJumps = [];
 function renderNotableFactsPanel(match){
   _pCache = {}; _roleCache = {}; _leagueMetricCache = {}; // reset cache per questo render
+  _scnFactJumps = [];
 
   function sideFacts(teamId, venue, oppTeamId, oppVenue, venueLabel, side){
     const facts = [
@@ -2080,9 +2104,12 @@ function renderNotableFactsPanel(match){
       // Clic-per-filtrare (richiesta Marco, 09/12/2026): solo i fatti
       // "Matchup ruolo" con _jump valorizzato (il lato sfruttabile) diventano
       // un link che isola quella giocata nella tabella dello Scanner.
-      const testo = f._jump
-        ? `<a href="javascript:void(0)" onclick="scnJumpToFact('${f._jump.label}','${f._jump.venueSide}','${f._jump.ruolo}')" style="color:inherit;text-decoration:none;cursor:pointer;" title="Clic per filtrare la tabella su questa squadra, questo ruolo e questa statistica">${f.text} <span style="color:var(--accent);">▸ filtra tabella</span></a>`
-        : f.text;
+      let testo = f.text;
+      if (f._jump) {
+        const idx = _scnFactJumps.length;
+        _scnFactJumps.push(f._jump);
+        testo = `<a href="javascript:void(0)" onclick="scnJumpToFact(${idx})" style="color:inherit;text-decoration:none;cursor:pointer;" title="Clic per filtrare la tabella su questa giocata">${f.text} <span style="color:var(--accent);">▸ filtra tabella</span></a>`;
+      }
       return `<li style="margin-bottom:5px;"><span${tip}>${badge}</span> <span class="tag-inline">[${f.tag}]</span> ${testo}</li>`;
     }).join('')}</ul>`;
   }
@@ -2157,23 +2184,82 @@ const FACT_LABEL_TO_MERCATO = {
   'tiri': 'TIRI', 'tiri in porta': 'TIRI_IN_PORTA', 'falli': 'FALLI_COMMESSI',
   'falli subiti': 'FALLI_SUBITI', 'cartellini': 'CARTELLINO',
 };
-function scnJumpToFact(label, venueSide, ruolo){
-  const mercato = FACT_LABEL_TO_MERCATO[label];
-  if (!mercato) return;
-  document.querySelectorAll('.scnMercatoChk').forEach(chk => { chk.checked = (chk.value === mercato); });
-  document.querySelector(`.scnFVenueRad[value="${venueSide}"]`).checked = true;
-  updateScnVenueLabel();
-  document.getElementById('scnFText').value = '';
+function scnSetCriterioMediaMinN2(){
   // Criterio "Media venue > Linea" (non Hit rate) e campione minimo 2, lo
-  // stesso minSample con cui il fatto cliccato è stato calcolato (venue
-  // HOME/AWAY, mai TOTALE, nella generazione dei Fatti salienti).
+  // stesso minSample con cui i fatti salienti sono calcolati (venue
+  // HOME/AWAY, mai TOTALE).
   const crit = document.getElementById('scnCriterio');
   crit.value = 'MEDIA';
   crit.dispatchEvent(new Event('change'));
   document.getElementById('scnMinN').value = '2';
-  setScnJumpRole(ruolo);
-  runScanGiornata();
+}
+
+// Dispatcher unico (richiesta Marco, 09/12/2026): ogni fatto cliccabile
+// registra il proprio _jump in _scnFactJumps al momento del render,
+// l'onclick passa solo l'indice — qui si decide cosa fare in base a
+// j.tipo. Un _jump senza `tipo` è il formato storico "Matchup ruolo"
+// (label/ruolo/teamId/venueSide), lasciato invariato per compatibilità.
+function scnJumpToFact(idx){
+  const j = _scnFactJumps[idx];
+  if (!j) return;
+  if (j.tipo === 'SQUADRA') {
+    scnJumpSquadra(j);
+  } else if (j.tipo === 'GIOCATORE') {
+    scnJumpGiocatore(j);
+  } else {
+    scnJumpRuoloMatchup(j);
+  }
   document.getElementById('scnTable').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Fatti "Matchup ruolo" (formato storico: label/ruolo/venueSide) — isola il
+// mercato GIOCATORE, il venue e il ruolo, stessa identica azione del vecchio
+// scnJumpToStat.
+function scnJumpRuoloMatchup(j){
+  const mercato = FACT_LABEL_TO_MERCATO[j.label];
+  if (!mercato) return;
+  document.getElementById('scnTipo').value = 'GIOCATORE';
+  scnApplyTipoVisibility();
+  document.querySelectorAll('.scnMercatoChk').forEach(chk => { chk.checked = (chk.value === mercato); });
+  document.querySelector(`.scnFVenueRad[value="${j.venueSide}"]`).checked = true;
+  updateScnVenueLabel();
+  document.getElementById('scnFText').value = '';
+  scnSetCriterioMediaMinN2();
+  setScnJumpRole(j.ruolo);
+  runScanGiornata();
+}
+
+// Fatti "Squadra"/"Confronto diretto" (richiesta Marco, 09/12/2026): isola
+// il mercato SQUADRA e il venue — nessun ruolo/giocatore coinvolto, quindi
+// azzera qualunque filtro ruolo/titolare rimasto da una ricerca precedente.
+function scnJumpSquadra(j){
+  document.getElementById('scnTipo').value = 'SQUADRA';
+  scnApplyTipoVisibility();
+  document.querySelectorAll('.scnMercatoSquadraChk').forEach(chk => { chk.checked = (chk.value === j.mercato); });
+  document.querySelector(`.scnFVenueRad[value="${j.venueSide}"]`).checked = true;
+  updateScnVenueLabel();
+  document.getElementById('scnFText').value = '';
+  document.querySelectorAll('.scnFRuoloChk').forEach(chk => { chk.checked = false; });
+  setScnJumpRole(null);
+  scnSetCriterioMediaMinN2();
+  runScanGiornata();
+}
+
+// Fatti "Giocatore" (standout di ruolo o assoluto in Champions League):
+// isola il mercato GIOCATORE, venue e ruolo come nel Matchup ruolo, più il
+// nome in #scnFText per puntare esattamente a quella riga.
+function scnJumpGiocatore(j){
+  const mercato = j.mercato;
+  if (!mercato) return;
+  document.getElementById('scnTipo').value = 'GIOCATORE';
+  scnApplyTipoVisibility();
+  document.querySelectorAll('.scnMercatoChk').forEach(chk => { chk.checked = (chk.value === mercato); });
+  document.querySelector(`.scnFVenueRad[value="${j.venueSide}"]`).checked = true;
+  updateScnVenueLabel();
+  document.getElementById('scnFText').value = j.nome || '';
+  scnSetCriterioMediaMinN2();
+  setScnJumpRole(j.ruolo);
+  runScanGiornata();
 }
 
 function renderScnRolesPanel(){
@@ -3111,10 +3197,18 @@ function renderScnJumpRoleBadge(){
 function applyScnFilters(rows){
   const f = scnFilters();
   return rows.filter(r => {
-    if (scnJumpRole && r.player.Posizione_Analitica !== scnJumpRole) return false;
-    if (f.ruoli.length && !f.ruoli.includes(r.player.Posizione_Analitica)) return false;
+    // Una riga "squadra" ha Posizione_Analitica=null e nessuna formazione
+    // (è un player fittizio, vedi fakeTeamPlayer sopra): ruolo e titolare non
+    // le riguardano mai, quindi un filtro ruolo/titolare lasciato impostato
+    // da una ricerca precedente (es. un clic su un fatto Giocatore, poi su
+    // uno Squadra) non deve farle sparire in silenzio — residuo segnalato
+    // da Marco, 09/12/2026.
+    if (r.type !== 'squadra') {
+      if (scnJumpRole && r.player.Posizione_Analitica !== scnJumpRole) return false;
+      if (f.ruoli.length && !f.ruoli.includes(r.player.Posizione_Analitica)) return false;
+    }
     if (f.venue && r.venue !== f.venue) return false;
-    if (f.tit) {
+    if (f.tit && r.type !== 'squadra') {
       const st = lineupState(r);
       if (f.tit === 'tit' && st !== 'Y' && st !== 'Yh') return false;
       if (f.tit === 'conf' && st !== 'Y') return false;
