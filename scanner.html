@@ -193,21 +193,21 @@
      barra dello Scanner sopra e la tabella delle quote sotto, senza dover
      scorrere tutto il pannello Fatti salienti — solo la lista dei fatti
      scrolla internamente, il resto (intestazione, legenda) resta come prima. */
-  #scnRolesPanel .panel h2{padding:10px 14px;}
-  #scnRolesPanel .panel .body{padding:12px 16px;}
-  #scnRolesPanel .panel .body:first-of-type{
-    max-height:280px;overflow-y:auto;scrollbar-width:thin;
-    border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:12px;
-  }
-  #scnRolesPanel .panel .body:first-of-type::-webkit-scrollbar{width:8px;}
-  #scnRolesPanel .panel .body:first-of-type::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
-  #scnRolesPanel .facts-list li{margin-bottom:4px !important;}
+  #scnRolesPanel .panel h2{padding:8px 14px;font-size:12.5px;}
+  #scnRolesPanel .panel .body{padding:10px 14px;}
+  /* Carattere ridotto invece dello scroll interno (richiesta Marco,
+     09/12/2026: "non mi piace la barra di scorrimento") — niente più
+     max-height/overflow, il testo più piccolo fa stare tutto senza
+     scorrimento interno. */
+  #scnRolesPanel .facts-list{font-size:11.5px;line-height:1.35;}
+  #scnRolesPanel .facts-list li{margin-bottom:3px !important;}
+  #scnRolesPanel .panel .body:first-of-type[style*="grid"]{gap:14px !important;}
+  #scnRolesPanel .tag-inline{font-size:10px;}
   /* Richiesta Marco, 09/12/2026: nasconde la legenda (Rank provvisori/
      Rank:/Metriche:) solo qui nello Scanner, per occupare meno spazio —
      resta invariata in index.html (Matchup Engine). Essendo l'ultimo .body
      del pannello, basta :last-of-type. */
   #scnRolesPanel .panel .body:last-of-type{display:none;}
-  #scnRolesPanel .panel .body:first-of-type{border-bottom:none;margin-bottom:0;}
   #screenerSection .fav-min{
     background:var(--panel);color:var(--text);border:1px solid var(--line);
     width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:16px;line-height:1;padding:0;flex:none;margin-left:12px;
