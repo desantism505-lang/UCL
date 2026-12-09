@@ -756,10 +756,7 @@
       </div>
 
       <div style="margin:18px 0 14px;padding-top:14px;border-top:1px solid var(--line);">
-        <button type="button" class="msdrop-btn" id="scnRolesToggleBtn" onclick="toggleScnRolesPanel()" style="width:100%;text-align:left;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel-header);border-radius:8px;border:none;cursor:pointer;">
-          <span id="scnRolesToggleArrow">▸</span> Fatti salienti — statistiche e confronti di squadra e giocatori per la partita selezionata
-        </button>
-        <div id="scnRolesPanel" style="display:none;margin-top:6px;"></div>
+        <div id="scnRolesPanel"></div>
       </div>
 
       <div style="overflow-x:auto;">
@@ -1233,14 +1230,6 @@ function scnMatchDeselectAll(){
 // completa di tutti i ruoli, solo ciò che si scosta davvero dalla media.
 // Si aggiorna quando cambia la partita selezionata o si rilancia la scansione.
 // ---------------------------------------------------------------------------
-function toggleScnRolesPanel(){
-  const panel = document.getElementById('scnRolesPanel');
-  const arrow = document.getElementById('scnRolesToggleArrow');
-  const open = panel.style.display !== 'none';
-  panel.style.display = open ? 'none' : 'block';
-  arrow.textContent = open ? '▸' : '▾';
-}
-
 // ---------------------------------------------------------------------------
 // FATTI SALIENTI — stessa, identica replica del pannello "Fatti salienti" del
 // Match-up Engine (index.html, renderNotableFactsPanel e tutte le funzioni
