@@ -184,6 +184,11 @@
     color:var(--muted);
   }
   .panel .body{padding:18px 20px;}
+  /* Il pannello Fatti salienti (renderNotableFactsPanel) è lo stesso .panel
+     di index.html, qui incorporato dentro il riquadro a tendina "▸ Fatti
+     salienti": azzera il suo margin-top per non avere un doppio bordo/doppio
+     spazio (richiesta Marco, 09/12/2026 — prima era "squadrato"). */
+  #scnRolesPanel .panel{margin-top:0;}
   #screenerSection .fav-min{
     background:var(--panel);color:var(--text);border:1px solid var(--line);
     width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:16px;line-height:1;padding:0;flex:none;margin-left:12px;
@@ -733,9 +738,9 @@
 
       <div style="margin:18px 0 14px;padding-top:14px;border-top:1px solid var(--line);">
         <button type="button" class="msdrop-btn" id="scnRolesToggleBtn" onclick="toggleScnRolesPanel()" style="width:100%;text-align:left;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel-header);border-radius:8px;border:none;cursor:pointer;">
-          <span id="scnRolesToggleArrow">▸</span> Ruoli contro l'avversario (venue) — dove è scoperto l'avversario della partita selezionata
+          <span id="scnRolesToggleArrow">▸</span> Fatti salienti — statistiche e confronti di squadra e giocatori per la partita selezionata
         </button>
-        <div id="scnRolesPanel" style="display:none;margin-top:6px;padding:12px 14px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;"></div>
+        <div id="scnRolesPanel" style="display:none;margin-top:6px;"></div>
       </div>
 
       <div style="overflow-x:auto;">
