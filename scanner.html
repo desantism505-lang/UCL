@@ -2206,6 +2206,12 @@ function exportFactsXlsx(){
 // riattaccata ai fatti generati dalla replica di renderNotableFactsPanel.
 const FACT_LABEL_TO_MERCATO = {
   'tiri': 'TIRI', 'tiri in porta': 'TIRI_IN_PORTA', 'falli': 'FALLI_COMMESSI',
+  // 'falli': usato dai fatti "Matchup ruolo" (roleMetrics in computeTeamFacts/
+  // computePlayerVsOpponentFacts). 'falli commessi': stessa mercato, ma è
+  // l'etichetta usata da PLAYER_METRICS nei fatti "Giocatore" — senza questa
+  // chiave separata il lookup falliva silenziosamente e il fatto non era
+  // cliccabile (bug segnalato da Marco, 09/12/2026).
+  'falli commessi': 'FALLI_COMMESSI',
   'falli subiti': 'FALLI_SUBITI', 'cartellini': 'CARTELLINO',
 };
 function scnSetCriterioMediaMinN2(){
