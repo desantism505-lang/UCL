@@ -1884,6 +1884,7 @@ function computePlayerAbsoluteFacts(teamId, venue, venueLabel){
         text: `${player.Nome_completo} (${player.Posizione_Analitica}), ${venueLabel}, è tra i primi 3 di tutta la lega per ${label}, senza distinzione di ruolo — ${rank}° su ${eligible} giocatori idonei`,
         rank, eligible,
         _jump: FACT_LABEL_TO_MERCATO[label] ? { tipo: 'GIOCATORE', mercato: FACT_LABEL_TO_MERCATO[label], ruolo: player.Posizione_Analitica, nome: player.Nome_completo, venueSide: venue } : null,
+        _playerId: player.Player_ID,
       });
     }
   }
@@ -1912,6 +1913,7 @@ function computePlayerStandoutFacts(teamId, venue, venueLabel){
         text: `${player.Nome_completo} (${player.Posizione_Analitica}), ${venueLabel}, è tra i più prolifici della lega per ${label}, nel confronto con gli altri giocatori dello stesso ruolo — ${res.rank}° su ${res.eligible} ${player.Posizione_Analitica.toLowerCase()} idonei`,
         rank: res.rank, eligible: res.eligible,
         _jump: FACT_LABEL_TO_MERCATO[label] ? { tipo: 'GIOCATORE', mercato: FACT_LABEL_TO_MERCATO[label], ruolo: player.Posizione_Analitica, nome: player.Nome_completo, venueSide: venue } : null,
+        _playerId: player.Player_ID,
       });
     }
   }
@@ -2106,7 +2108,7 @@ function renderNotableFactsPanel(match){
   _scnFactJumps = [];
 
   function sideFacts(teamId, venue, oppTeamId, oppVenue, venueLabel, side){
-    const facts = [
+    let facts = [
       ...computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue),
       ...computeDuelFacts(teamId, venue, venueLabel),
       ...computeStreakFacts(teamId, venue, venueLabel),
@@ -2114,6 +2116,29 @@ function renderNotableFactsPanel(match){
       ...computePlayerStandoutFacts(teamId, venue, venueLabel),
       ...computePlayerAbsoluteFacts(teamId, venue, venueLabel),
     ];
+    // Filtro "Titolare" dello Scanner (richiesta Marco, 09/12/2026): con
+    // "tutti" (valore vuoto, default) i fatti salienti restano tutti,
+    // invariati. Con un filtro attivo, i fatti che nominano un giocatore
+    // specifico (Giocatore · ruolo / Giocatore · Champions League — gli
+    // altri fatti sono a livello di squadra/ruolo generico, non riguardano
+    // un giocatore nominato) vengono esclusi se quel giocatore non rispetta
+    // il filtro nella formazione salvata per questa partita — stessa
+    // logica/stessi stati (Y/Yh/N/U) già usata per filtrare la tabella.
+    // Solo qui in scanner.html: questo controllo (#scnFTit) non esiste in
+    // index.html, quindi lì il filtro è sempre "nessuno" e i fatti restano
+    // la stessa, identica replica di prima.
+    const titEl = document.getElementById('scnFTit');
+    const titVal = titEl ? titEl.value : '';
+    if (titVal) {
+      facts = facts.filter(f => {
+        if (!f._playerId) return true; // fatto non legato a un giocatore specifico
+        const st = lineupState({ match, player: { Team_ID_Rif: teamId, Player_ID: f._playerId } });
+        if (titVal === 'tit') return st === 'Y' || st === 'Yh';
+        if (titVal === 'conf') return st === 'Y';
+        if (titVal === 'notN') return st !== 'N';
+        return true;
+      });
+    }
     facts.sort((a, b) => Math.min(a.rank, a.eligible + 1 - a.rank) - Math.min(b.rank, b.eligible + 1 - b.rank));
     const top = facts.slice(0, 8);
     // Ordine di lettura logico (richiesta Marco, 25/10): raggruppa per
@@ -3304,7 +3329,7 @@ function updateScnVenueLabel(){
 document.querySelectorAll('.scnFVenueRad').forEach(r => r.addEventListener('change', () => { updateScnVenueLabel(); renderScan(); }));
 document.getElementById('scnFText').addEventListener('input', renderScan);
 document.querySelectorAll('.scnFCVChk').forEach(chk => chk.addEventListener('change', () => { updateMsDropLabel('scnFCVDrop','Consistenza','.scnFCVChk'); renderScan(); }));
-document.getElementById('scnFTit').addEventListener('change', renderScan);
+document.getElementById('scnFTit').addEventListener('change', () => { renderScan(); renderScnRolesPanel(); });
 document.querySelectorAll('.scnFHitChk').forEach(chk => chk.addEventListener('change', () => { updateMsDropLabel('scnFHitDrop','Hit venue','.scnFHitChk'); renderScan(); }));
 document.querySelectorAll('.scnFHitStagChk').forEach(chk => chk.addEventListener('change', () => { updateMsDropLabel('scnFHitStagDrop','Hit stag.','.scnFHitStagChk'); renderScan(); }));
 document.querySelectorAll('.scnFEdgeChk').forEach(chk => chk.addEventListener('change', () => { updateMsDropLabel('scnFEdgeDrop','Edge','.scnFEdgeChk'); renderScan(); }));
