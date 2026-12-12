@@ -650,6 +650,7 @@
         <label><input type="checkbox" class="scnMercatoSquadraChk" value="FALLI" checked /> Falli</label>
         <label><input type="checkbox" class="scnMercatoSquadraChk" value="CARTELLINO" checked /> Cartellino</label>
         <label><input type="checkbox" class="scnMercatoSquadraChk" value="CORNER" checked /> Corner</label>
+        <label><input type="checkbox" class="scnMercatoSquadraChk" value="GOL" checked /> Gol</label>
         <label style="margin-left:14px;"><input type="checkbox" id="scnSquadraTotale" checked /> Includi Totale partita (stima)</label>
       </div>
       <div class="filter-group" id="scnLineeGroup">
@@ -1576,6 +1577,10 @@ const SQUADRA_LABEL_TO_MERCATO = {
   'tiri in porta fatti': 'TIRI_IN_PORTA', 'tiri in porta concessi': 'TIRI_IN_PORTA',
   'falli commessi': 'FALLI', 'falli subiti': 'FALLI',
   'cartellini': 'CARTELLINO',
+  // Gol (porting da serie-a-tool, 12/12/2026): 'gol subiti' matcha già
+  // /concessi|subiti/ in squadraJumpTarget, quindi punta da sé all'avversario
+  // che la produce.
+  'gol fatti': 'GOL', 'gol subiti': 'GOL',
 };
 // Un fatto "concessi"/"subiti" descrive quanto SUBISCE questa squadra — non
 // esiste un mercato Scanner per "quanto concede", solo per "quanto produce":
@@ -1679,6 +1684,19 @@ function computeTeamFacts(teamId, venue, venueLabel, oppTeamId, oppVenue){
         icon: metricIcon('gol'),
         text: `${factsTeamMetricTextV2(label, top, venueLabel, rank, eligible)} (media ${me.value.toFixed(2)}) — ${rank}° su ${eligible} squadre idonee`,
         rank, eligible,
+        // Click-to-filter sul mercato GOL (porting da serie-a-tool,
+        // 12/12/2026): 'fatti'/'subiti' isolano la riga squadra giusta
+        // (squadraJumpTarget inverte da sé su 'subiti', stesso principio di
+        // Tiri/Falli/Corner); 'totale' punta invece alla riga "Totale
+        // partita" (venue '' = Complessivo, il solo valore su cui quella
+        // riga è visibile — vedi scnJumpSquadra).
+        _jump: col === 'totale'
+          ? { tipo: 'SQUADRA', mercato: 'GOL', venueSide: '',
+              teamName: venue === 'HOME' ? `${teamNameOf(teamId)} + ${teamNameOf(oppTeamId)}` : `${teamNameOf(oppTeamId)} + ${teamNameOf(teamId)}` }
+          : (() => {
+              const t = squadraJumpTarget(label, teamId, venue, oppTeamId, oppVenue);
+              return t ? { tipo: 'SQUADRA', mercato: 'GOL', venueSide: t.venueSide, teamName: t.teamName } : null;
+            })(),
       });
     }
   }
@@ -2065,7 +2083,7 @@ function arbitroFactsForSide(match, side, venueLabel){
     }));
 }
 
-function goalLineFactsForSide(teamId, venue, venueLabel){
+function goalLineFactsForSide(teamId, venue, venueLabel, oppTeamId, oppVenue){
   const raw = computeGoalLineFacts(DB.calendar, teamId, venue, venueLabel);
   return raw.map(f => ({
     tag: 'Linea gol',
@@ -2073,6 +2091,16 @@ function goalLineFactsForSide(teamId, venue, venueLabel){
     text: `${f.txt.charAt(0).toUpperCase()}${f.txt.slice(1)}`,
     lineDirection: /^over\b/i.test(f.txt) ? 'over' : /^under\b/i.test(f.txt) ? 'under' : null,
     rank: 1, eligible: 1,
+    // Click-to-filter sul mercato GOL (porting da serie-a-tool, 12/12/2026):
+    // stesso principio del blocco "Media gol vs lega" qui sopra — f.col è
+    // 'fatti'/'subiti'/'totale' (vedi computeGoalLineFacts in engine.js).
+    _jump: f.col === 'totale'
+      ? { tipo: 'SQUADRA', mercato: 'GOL', venueSide: '',
+          teamName: venue === 'HOME' ? `${teamNameOf(teamId)} + ${teamNameOf(oppTeamId)}` : `${teamNameOf(oppTeamId)} + ${teamNameOf(teamId)}` }
+      : (() => {
+          const t = squadraJumpTarget(f.col === 'subiti' ? 'gol subiti' : 'gol fatti', teamId, venue, oppTeamId, oppVenue);
+          return t ? { tipo: 'SQUADRA', mercato: 'GOL', venueSide: t.venueSide, teamName: t.teamName } : null;
+        })(),
   }));
 }
 
@@ -2137,7 +2165,7 @@ function renderNotableFactsPanel(match){
       'Giocatore · Champions League': 2, 'Giocatore · ruolo': 2,
     };
     top.sort((a, b) => (FACT_CATEGORY_ORDER[a.tag] ?? 9) - (FACT_CATEGORY_ORDER[b.tag] ?? 9));
-    return [...top, ...arbitroFactsForSide(match, side, venueLabel), ...goalLineFactsForSide(teamId, venue, venueLabel)];
+    return [...top, ...arbitroFactsForSide(match, side, venueLabel), ...goalLineFactsForSide(teamId, venue, venueLabel, oppTeamId, oppVenue)];
   }
 
   const home = sideFacts(match.Home_ID, 'HOME', match.Away_ID, 'AWAY', 'in casa', 'home');
@@ -2302,6 +2330,11 @@ function scnJumpSquadra(j){
   document.querySelectorAll('.scnMercatoSquadraChk').forEach(chk => { chk.checked = (chk.value === j.mercato); });
   document.querySelector(`.scnFVenueRad[value="${j.venueSide}"]`).checked = true;
   updateScnVenueLabel();
+  // Jump da un fatto "gol totali di partita" (venueSide '' = Complessivo):
+  // la riga target è quella del Totale partita, generata solo se la stima è
+  // inclusa — forza il checkbox così il clic funziona anche se l'utente
+  // l'aveva disattivato in precedenza (porting da serie-a-tool, 12/12/2026).
+  if (j.venueSide === '') document.getElementById('scnSquadraTotale').checked = true;
   // Nome della squadra giusta (richiesta Marco, 09/12/2026): per i fatti
   // "concessi"/"subiti" è l'AVVERSARIO reale (quello che produce il dato
   // sfruttabile), già risolto a monte in squadraJumpTarget — qui serve solo
@@ -2403,6 +2436,14 @@ const SCN_TEAM_METRICS = {
   FALLI:          { label: 'Falli', key: 'Falli', lineeTeam: [7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5], lineeTotale: [17.5, 18.5, 19.5, 20.5, 21.5, 22.5, 23.5] },
   CARTELLINO:     { label: 'Cartellino', key: 'Cart', lineeTeam: [0.5, 1.5, 2.5], lineeTotale: [1.5, 2.5, 3.5, 4.5] },
   CORNER:         { label: 'Corner', key: 'Corner', lineeTeam: [2.5, 3.5, 4.5, 5.5], lineeTotale: [6.5, 7.5, 8.5, 9.5], needsCalendar: true },
+  // Gol (porting da serie-a-tool, 12/12/2026): "Over squadra" (gol fatti
+  // dalla singola squadra, nel suo venue) e "Over complessivo" (gol totali
+  // di partita) — stesso trattamento identico degli altri mercati squadra:
+  // Media/Consistenza(CV)/Hit rate reali per il lato squadra (letti da
+  // CALENDAR via teamGoalMatches, needsCalendar come Corner); il Totale
+  // partita resta la stima Poisson generica già in uso per tutti i mercati
+  // (muTotale = media Casa + media Trasferta), mai un hit-rate storico vero.
+  GOL:            { label: 'Gol', key: 'Gol', lineeTeam: [0.5, 1.5, 2.5, 3.5], lineeTotale: [1.5, 2.5, 3.5, 4.5, 5.5], needsCalendar: true },
 };
 // Somma di due Poisson indipendenti (attacco casa + attacco trasferta, ognuno
 // nella propria venue) e' ancora Poisson di media = somma delle medie: usata
@@ -2415,6 +2456,7 @@ function teamTotaleProb(muTotale, linea) {
 const MARKET_LABELS_SQUADRA = {
   TIRI: 'Tiri (squadra)', TIRI_IN_PORTA: 'Tiri in porta (squadra)',
   FALLI: 'Falli (squadra)', CARTELLINO: 'Cartellini (squadra)', CORNER: 'Corner (squadra)',
+  GOL: 'Gol (squadra)',
 };
 
 const MARKET_LINES = {
